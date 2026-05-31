@@ -1,13 +1,18 @@
-# Policy Evaluation on Grid World
+# Reinforcement Learning from Scratch
 
-A from-scratch implementation of **policy evaluation** — computing the state-value function $v_\pi$ for a fixed policy $\pi$ by iteratively solving the Bellman expectation equation.
-Based on Shiyu Zhao, *Mathematical Foundations of Reinforcement Learning*, Ch. 2–4.
+Classic reinforcement-learning algorithms implemented from scratch (NumPy only, no RL libraries) on a grid-world environment, based on Shiyu Zhao, *Mathematical Foundations of Reinforcement Learning*.
 
-- Implemented with NumPy only (no external RL libraries)
-- Iterative solution validated against the **closed-form solution** $(I-\gamma P_\pi)^{-1}\vec r_\pi$
-- **Geometric convergence** from the contraction-mapping property verified through tests and plots
+Currently implemented:
 
-> This implementation is specific to grid size **n = 5**.
+| Algorithm | Problem | Reference |
+| --- | --- | --- |
+| **Policy Evaluation** | Compute $v_\pi$ for a fixed policy | Ch. 2 |
+| **Value Iteration** | Find the optimal policy $\pi^*$ | Ch. 3–4 |
+| **Policy Iteration** | Find $\pi^*$ by alternating evaluation and improvement | Ch. 4 |
+
+Each algorithm reuses the same environment, is covered by a test suite, and ships with an experiment driver that renders figures.
+
+> All algorithms target a fixed grid size **n = 5**.
 
 ---
 
@@ -33,97 +38,144 @@ Based on Shiyu Zhao, *Mathematical Foundations of Reinforcement Learning*, Ch. 2
 | Rewards | boundary $-1$ / forbidden $-1$ / target $+1$ / other $0$ |
 | Discount | $\gamma = 0.9$ |
 
-Transitions are deterministic: attempting to move off the grid leaves the agent in place and incurs a penalty. Rewards are determined by the **next state**.
+Transitions are deterministic: attempting to move off the grid leaves the agent in place and incurs a penalty. Rewards are determined by the **next state**, and all stochasticity comes from the policy $\pi(a|s)$.
 
 See [`docs/grid_world_spec.md`](docs/grid_world_spec.md) for the complete environment specification (transition rules, reward cases, and sanity checks).
 
 ---
 
-## Mathematical Background
+## Policy Evaluation
 
-### Problem setup
-
-Policy evaluation computes the state-value function $v_\pi$ for a **fixed policy** $\pi$. The state value is the expected discounted return obtained by following $\pi$ from state $s$.
-
-$$
-v_\pi(s) = \mathbb{E}\left[\sum_{t=0}^{\infty} \gamma^t R_{t+1} \,\middle|\, S_0 = s\right]
-$$
+Policy evaluation computes the state-value function $v_\pi$ for a **fixed policy** $\pi$ — the expected discounted return obtained by following $\pi$ from each state.
 
 ### Bellman expectation equation
-
-The state values satisfy the Bellman expectation equation, which relates each value to those of its successor states.
 
 $$
 v_\pi(s) = \sum_{a \in A}\pi(a|s)\sum_{s' \in S}p(s'|s,a)\big[r(s,a,s') + \gamma v_\pi(s')\big]
 $$
 
-In this environment both transitions and rewards are deterministic, so each $(s,a)$ maps to a unique next state and reward. All stochasticity comes from the policy $\pi(a|s)$.
-
-### Matrix form
-
-Stacking all states into vectors and matrices:
+Stacking all states into vectors and a row-stochastic matrix $P_\pi$ turns this into a linear system:
 
 $$
-r_\pi(s) := \sum_{a \in A}\pi(a|s)\, r(s,a), \qquad
-p_\pi(s'|s) := \sum_{a \in A}\pi(a|s)\, p(s'|s,a)
+\vec{v}_\pi = \vec{r}_\pi + \gamma P_\pi \vec{v}_\pi,
+\qquad
+(P_\pi)_{ij} = \sum_{a}\pi(a|s_i)\,p(s_j|s_i,a),
+\qquad
+r_\pi(s) = \sum_{a}\pi(a|s)\,r(s,a).
 $$
 
-$$
-\vec{v}_\pi = (v_\pi(s_1), \dots, v_\pi(s_{|S|}))^\top, \quad
-\vec{r}_\pi = (r_\pi(s_1), \dots, r_\pi(s_{|S|}))^\top, \quad
-(P_\pi)_{ij} = p_\pi(s_j | s_i)
-$$
+### Solution and convergence
 
-the Bellman expectation equation becomes a linear system:
+The closed form $\vec{v}_\pi = (I - \gamma P_\pi)^{-1}\vec{r}_\pi$ exists because $I - \gamma P_\pi$ is invertible. This project instead uses the **iterative method**
 
 $$
-\vec{v}_\pi = \vec{r}_\pi + \gamma P_\pi \vec{v}_\pi
+\vec{v}_{k+1} = \vec{r}_\pi + \gamma P_\pi \vec{v}_k,
 $$
 
-where $P_\pi$ is a row-stochastic matrix (each row sums to 1).
+because it is the structural foundation for the model-free methods (Monte Carlo, TD) in later chapters. The update map is a **contraction** under the infinity norm with factor $\gamma$ (since $\lVert P_\pi\rVert_\infty = 1$), so by the Banach fixed-point theorem it converges to the unique $\vec{v}_\pi$ from any initialization, with geometric error decay $\lVert \vec{v}_k - \vec{v}_\pi\rVert_\infty \le \gamma^k \lVert \vec{v}_0 - \vec{v}_\pi\rVert_\infty$.
 
-### Solution methods
+### Results
 
-**Closed form.** $I - \gamma P_\pi$ is invertible (the eigenvalues of $\gamma P_\pi$ have magnitude at most $\gamma < 1$), so the system can be solved analytically:
+State values under the uniform random policy $\pi(a|s) = 1/5$. The target $(4,3)$ attains the maximum value $10 = 1/(1-\gamma)$, and values increase toward it.
 
-$$
-\vec{v}_\pi = (I - \gamma P_\pi)^{-1}\,\vec{r}_\pi
-$$
+![state values](results/state_values.png)
 
-With $\lvert S\rvert = 25$ the closed form is perfectly tractable, but this project uses the **iterative method** because it is the structural foundation for the model-free methods (Monte Carlo and TD) introduced in later chapters.
+Iteration error $\Delta_k = \max_s\lvert v_{k+1}(s)-v_k(s)\rvert$ on a log scale forms a straight line whose asymptotic slope matches the theoretical rate $\log\gamma$.
 
-**Iterative method.** Starting from $\vec{v}_0 = \vec 0$, repeat:
+![policy-evaluation convergence](results/convergence.png)
 
-$$
-\vec{v}_{k+1} = \vec{r}_\pi + \gamma P_\pi \vec{v}_k
-$$
+---
 
-### Convergence
+## Value Iteration
 
-The map $f(\vec{v}) = \vec{r}_\pi + \gamma P_\pi \vec{v}$ is a **contraction** under the infinity norm. Since $P_\pi$ is row-stochastic, $\lVert P_\pi\rVert_\infty = 1$, and
+Value iteration finds the **optimal** state values $v^*$ and an optimal policy $\pi^*$ by solving the Bellman optimality equation.
+
+### Bellman optimality equation
 
 $$
-\lVert f(\vec{v}) - f(\vec{u})\rVert_\infty = \gamma\lVert P_\pi(\vec{v} - \vec{u})\rVert_\infty \le \gamma\lVert \vec{v} - \vec{u}\rVert_\infty
+v^*(s) = \max_{a \in A} \sum_{s' \in S} p(s'|s,a)\big[r(s,a,s') + \gamma v^*(s')\big]
 $$
 
-with contraction factor $\gamma = 0.9 < 1$. By the Banach fixed-point theorem (contraction-mapping theorem), the iteration converges to the unique fixed point $\vec{v}_\pi$ regardless of initialization, and the error decays geometrically:
+Introducing the **action value** $q(s,a) = r(s,a) + \gamma\,v(s_{\text{next}}(s,a))$ (the inner sum collapses because transitions are deterministic), the iterative update is simply a maximization over actions:
 
 $$
-\lVert \vec{v}_k - \vec{v}_\pi\rVert_\infty \le \gamma^k \lVert \vec{v}_0 - \vec{v}_\pi\rVert_\infty
+v_{k+1}(s) = \max_{a} q_k(s,a).
 $$
+
+The map is again a $\gamma$-contraction (now under the max norm), so the iteration converges to the unique $v^*$. The optimal policy is then extracted greedily:
+
+$$
+\pi^*(s) = \arg\max_{a} q^*(s,a).
+$$
+
+### Results
+
+The optimal policy overlaid on the optimal state values $v^*$. Arrows indicate the greedy action in each cell and flow toward the target, which is marked $\star$ (absorbing — every action there is equally optimal, so no direction is meaningful).
+
+![optimal policy](results/optimal_policy.png)
+
+Value iteration exhibits the same geometric convergence at rate $\gamma$.
+
+![value-iteration convergence](results/value_iteration_convergence.png)
+
+---
+
+## Policy Iteration
+
+Policy iteration finds $\pi^*$ by alternating two steps until the policy stops changing:
+
+1. **Policy evaluation** — compute $v_\pi$ for the current policy (reusing `policy_evaluation`).
+2. **Policy improvement** — form the greedy policy $\pi'(s) = \arg\max_a q(s,a)$ from $v_\pi$ (reusing `build_q` and `extract_policy`).
+
+$$
+\pi_0 \xrightarrow{\text{evaluate}} v_{\pi_0} \xrightarrow{\text{improve}} \pi_1 \xrightarrow{\text{evaluate}} v_{\pi_1} \xrightarrow{\text{improve}} \cdots \longrightarrow \pi^*
+$$
+
+By the policy improvement theorem each step yields a policy no worse than the previous one, and since there are finitely many deterministic policies, the process reaches $\pi^*$ in a finite number of iterations. The stopping criterion is therefore **policy stability** (the greedy policy no longer changes), not a value threshold.
+
+This algorithm is almost entirely assembled from components already built for the previous two: the new code is just the alternation loop and a policy-equality check. On this environment it converges in **4 evaluation–improvement rounds**, producing exactly the same $v^*$ and $\pi^*$ as value iteration.
+
+---
+
+## Design Notes
+
+1. **Deterministic transitions; stochasticity only in the policy.** Because each $(s,a)$ has a unique next state, building $P_\pi$ does not scan over all $s'$ — the probability $\pi(a|s)$ is scattered directly into the single column returned by `dynamics` (a sparse update). For the same reason, the action value reduces to $q(s,a) = r + \gamma\,v[s_{\text{next}}]$ with no expectation.
+
+2. **Reward precedence.** The target is absorbing, so it is handled **before** the boundary-collision check. Reversing this order would corrupt the values at the target's edges.
+
+3. **Deterministic tie-breaking.** `ACTIONS` is an ordered list, so `argmax` over action values breaks ties reproducibly. At the absorbing target all action values are equal; the policy visualization renders the target as $\star$ rather than an (arbitrary) arrow.
+
+4. **Cross-validation between algorithms.** The three algorithms check each other through independent paths. The policy $\pi^*$ from value iteration is fed back into `policy_evaluation` and reproduces $v^*$; policy iteration and value iteration converge to the same $v^*$ and $\pi^*$. Building each algorithm from shared, separately tested primitives (`policy_evaluation`, `build_q`, `extract_policy`) is what makes these agreements meaningful rather than circular.
+
+5. **No explicit matrix inversion.** The closed-form check uses `np.linalg.solve(I - γP, r)` rather than `np.linalg.inv`, which is numerically more stable.
+
+---
+
+## Tests
+
+30 tests, all passing (`uv run pytest`).
+
+| File | Coverage |
+| --- | --- |
+| `tests/test_grid_world.py` | Transition rules (boundary collision, absorbing target, escaping a forbidden cell, normal moves) and state-space integrity ($\lvert S\rvert=25$, index round-trip, index formula) |
+| `tests/test_policy_evaluation.py` | Shape, non-negativity, and row-sums of $\vec r_\pi$/$P_\pi$; absorption at the target; hand-computed value $r_\pi((1,1))=-0.4$; target value of $10$; iterative solution vs. closed-form solution |
+| `tests/test_value_iteration.py` | Action values at $v=0$; $\pi^*$ evaluated by `policy_evaluation` reproduces $v^*$; $v^*$ satisfies the Bellman optimality equation; $v^*$ dominates the uniform policy |
+| `tests/test_policy_iteration.py` | Policy iteration converges to the same $v^*$ and $\pi^*$ as value iteration |
 
 ---
 
 ## Usage
 
-Uses [uv](https://docs.astral.sh/uv/).
+Uses [uv](https://docs.astral.sh/uv/). Run from the project root.
 
 ```bash
 # Install dependencies
 uv sync
 
-# Run policy evaluation and write figures to results/
+# Run experiments (figures are written to results/)
 uv run python -m experiments.run_policy_evaluation
+uv run python -m experiments.run_value_iteration
+uv run python -m experiments.run_policy_iteration
 
 # Run tests
 uv run pytest
@@ -131,59 +183,36 @@ uv run pytest
 
 ---
 
-## Results
-
-State values under the uniform random policy $\pi(a|s) = 1/5$. The target $(4,3)$ attains the maximum value $10$ ($= 1/(1-\gamma)$), and values increase toward it.
-
-![state values](results/state_values.png)
-
-Convergence of the iteration error $\Delta_k = \max_s\lvert v_{k+1}(s)-v_k(s)\rvert$. On a log scale it forms a straight line whose asymptotic slope matches the theoretical rate $\log\gamma$.
-
-![convergence](results/convergence.png)
-
----
-
-## Design Notes
-
-1. **Deterministic transitions; stochasticity only in the policy.** Because each $(s,a)$ has a unique next state, building $P_\pi$ does not scan over all $s'$. Instead, the probability $\pi(a|s)$ is scattered directly into the single column returned by `dynamics` (a sparse update).
-
-2. **Reward precedence.** The target is absorbing, so it is handled **before** the boundary-collision check. Reversing this order would corrupt the values at the target's edges.
-
-3. **Target value is 10 by construction.** Absorbing with reward $+1$ each step and $\gamma=0.9$ gives $v(s_{\text{target}}) = 1/(1-0.9) = 10$, which serves as a convergence sanity check.
-
-4. **No explicit matrix inversion.** The closed-form comparison uses `np.linalg.solve(I - γP, r)` rather than `np.linalg.inv`, which is numerically more stable.
-
----
-
-## Tests
-
-| File | Coverage |
-| --- | --- |
-| `tests/test_grid_world.py` | Transition rules (boundary collision, absorbing target, escaping a forbidden cell, normal moves) and state-space integrity ($\lvert S\rvert=25$, index round-trip, agreement with the index formula) |
-| `tests/test_policy_evaluation.py` | Shape, non-negativity, and row-sums of $\vec r_\pi$/$P_\pi$; absorption at the target; agreement with the hand-computed value $r_\pi((1,1))=-0.4$; target value of $10$; and the iterative solution matching the closed-form solution |
-
----
-
 ## Project structure
 
 ```
 rl-from-scratch/
-├── README.md
-├── pyproject.toml
-├── docs/
-│   └── grid_world_spec.md   # Full environment specification (design layer)
 ├── envs/
-│   └── grid_world.py        # GridWorld environment (transitions, rewards, state indexing)
+│   ├── __init__.py
+│   └── grid_world.py              # GridWorld: states, dynamics, rewards, ACTIONS
 ├── algorithms/
-│   └── policy_evaluation.py # r_π / P_π construction + iterative solver
-├── policies.py              # Policy representations (uniform random policy)
-├── visualize.py             # Plotting helpers (heatmap, convergence plot)
+│   ├── __init__.py
+│   ├── policy_evaluation.py       # build_r_and_P / policy_evaluation
+│   ├── value_iteration.py         # build_q / extract_policy / value_iteration
+│   └── policy_iteration.py        # policy_iteration (evaluation + improvement)
+├── policies.py                    # uniform_random_policy
+├── visualize.py                   # plotting helpers (heatmaps, arrows, convergence)
 ├── experiments/
-│   └── run_policy_evaluation.py  # Experiment driver (runs eval, writes figures)
-├── results/                 # Output figures (gitignored)
-└── tests/
-    ├── test_grid_world.py
-    └── test_policy_evaluation.py
+│   ├── __init__.py
+│   ├── run_policy_evaluation.py   # driver: evaluate uniform policy, save figures
+│   ├── run_value_iteration.py     # driver: solve for π*, save figures
+│   └── run_policy_iteration.py    # driver: solve for π* via policy iteration
+├── tests/
+│   ├── test_grid_world.py
+│   ├── test_policy_evaluation.py
+│   ├── test_value_iteration.py
+│   └── test_policy_iteration.py
+├── docs/
+│   └── grid_world_spec.md         # full environment specification (design layer)
+├── results/                       # generated figures
+├── README.md
+├── pyproject.toml                 # pythonpath=["."] resolves root-relative imports
+└── .gitignore
 ```
 
 ---
