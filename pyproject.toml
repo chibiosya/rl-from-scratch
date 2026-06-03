@@ -16,3 +16,6 @@ dev = [
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
+markers = [
+    "slow: statistical/integration tests that take seconds (deselect with -m 'not slow')",
+]
