@@ -24,13 +24,6 @@ def test_P_is_stochastic(setup):
     assert np.all(P_pi >= 0)
     assert np.allclose(P_pi.sum(axis=1), 1.0)
 
-def test_target_value():
-    gw = GridWorld()
-    policy = uniform_random_policy(gw.states)
-    v, _ = policy_evaluation(gw, policy, gamma=0.9, theta=1e-10)
-    t = gw.state_to_index(gw.target)
-    assert v[t] == pytest.approx(10.0, abs=1e-4)
-
 def test_matches_closed_form():
     gw = GridWorld()
     policy = uniform_random_policy(gw.states)
@@ -40,3 +33,11 @@ def test_matches_closed_form():
     n = len(gw.states)
     v_closed = np.linalg.solve(np.eye(n) - gamma * P_pi, r_pi)
     assert np.allclose(v_iter, v_closed, atol=1e-6)
+
+def test_target_under_uniform(setup):
+      gw, r_pi, P_pi = setup
+      t = gw.state_to_index(gw.target)
+      # uniform 下: STAY のみ target に留まる → 0.2
+      assert P_pi[t, t] == pytest.approx(0.2)
+      # r_pi = (1/5)(+1 +0 -1 -1 -1) = -0.4
+      assert r_pi[t] == pytest.approx(-0.4)

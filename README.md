@@ -32,7 +32,7 @@ Each algorithm reuses the same environment, is covered by a test suite, and ship
 | Element | Description |
 | --- | --- |
 | State $s=(i,j)$ | 1-based coordinates, $\lvert S\rvert = 25$ |
-| Target | $(4,3)$, **absorbing** (any action stays; reward $+1$ every step) |
+| Target | $(4,3)$, reward $+1$ when occupied; **not absorbing** — the agent can leave, and `STAY` is the optimal action |
 | Forbidden | $\{(2,2),(2,3),(3,3),(4,2),(4,4)\}$, non-absorbing (the agent can leave) |
 | Actions $A$ | UP, RIGHT, DOWN, LEFT, STAY |
 | Rewards | boundary $-1$ / forbidden $-1$ / target $+1$ / other $0$ |
@@ -76,7 +76,7 @@ because it is the structural foundation for the model-free methods (Monte Carlo,
 
 ### Results
 
-State values under the uniform random policy $\pi(a|s) = 1/5$. The target $(4,3)$ attains the maximum value $10 = 1/(1-\gamma)$, and values increase toward it.
+State values under the uniform random policy $\pi(a|s) = 1/5$. These are the values of a *random* policy, not the optimum: since the target is surrounded by forbidden cells, a random walk near the target mostly steps into penalties, so the target's value is actually negative here. The optimum is found later by value iteration.
 
 ![state values](results/state_values.png)
 
@@ -141,9 +141,9 @@ This algorithm is almost entirely assembled from components already built for th
 
 1. **Deterministic transitions; stochasticity only in the policy.** Because each $(s,a)$ has a unique next state, building $P_\pi$ does not scan over all $s'$ — the probability $\pi(a|s)$ is scattered directly into the single column returned by `dynamics` (a sparse update). For the same reason, the action value reduces to $q(s,a) = r + \gamma\,v[s_{\text{next}}]$ with no expectation.
 
-2. **Reward precedence.** The target is absorbing, so it is handled **before** the boundary-collision check. Reversing this order would corrupt the values at the target's edges.
+2. **The target is not absorbing.** It is a normal cell that yields $+1$ when occupied; the agent can enter and leave freely, and `STAY` is the optimal action there. This matches the formulation needed for Monte Carlo and TD control, where a soft (exploring) policy must be able to leave any state.
 
-3. **Deterministic tie-breaking.** `ACTIONS` is an ordered list, so `argmax` over action values breaks ties reproducibly. At the absorbing target all action values are equal; the policy visualization renders the target as $\star$ rather than an (arbitrary) arrow.
+3. **Deterministic tie-breaking.** `ACTIONS` is an ordered list, so `argmax` over action values breaks ties reproducibly. The policy visualization renders the target as $\star$ (a goal marker) rather than an arrow.
 
 4. **Cross-validation between algorithms.** The three algorithms check each other through independent paths. The policy $\pi^*$ from value iteration is fed back into `policy_evaluation` and reproduces $v^*$; policy iteration and value iteration converge to the same $v^*$ and $\pi^*$. Building each algorithm from shared, separately tested primitives (`policy_evaluation`, `build_q`, `extract_policy`) is what makes these agreements meaningful rather than circular.
 

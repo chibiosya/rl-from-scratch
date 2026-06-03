@@ -82,11 +82,7 @@ $$
 s_{\text{target}} = (4, 3).
 $$
 
-Entering the target cell yields reward $r_{\text{target}}$. The target is an **absorbing state**: while in the target, any action keeps the agent there,
-
-$$
-s' = s_{\text{target}}.
-$$
+Occupying the target yields reward $r_{\text{target}}$. The target is **not absorbing**: the agent moves out of it like any other cell, and choosing `STAY` keeps it there (collecting $r_{\text{target}}$ each step). `STAY` is the optimal action at the target, but a non-greedy policy may leave it.
 
 ### Forbidden cells
 
@@ -132,9 +128,7 @@ Given $s = (i,j)$ and action $a$, first compute the candidate next state $\tilde
 
 **6.2 Boundary collision.** If $\tilde{s}$ lies outside the grid, the agent does not move and stays put: $s' = s$. A boundary penalty is incurred (see §7.1).
 
-**6.3 Absorbing target.** If the current state is the target, then for any action $s' = s_{\text{target}}$. This check takes precedence over the boundary rule.
-
-Transitions are **deterministic**: each $(s, a)$ maps to exactly one next state.
+Transitions are **deterministic**: each $(s, a)$ maps to exactly one next state. The target follows these same rules (it has no special transition behavior).
 
 ---
 
@@ -151,7 +145,7 @@ $$
 
 **7.1 Boundary collision.** When the agent attempts to leave the grid, $r = r_{\text{boundary}}$ and the next state equals the current state.
 
-**7.2 Entering the target.** When $s'$ is the target, $r = r_{\text{target}}$. Because the target is absorbing, the agent receives $r_{\text{target}}$ on every step while in it.
+**7.2 Entering or occupying the target.** When $s'$ is the target, $r = r_{\text{target}}$. By choosing `STAY`, the agent remains at the target and collects $r_{\text{target}}$ each step.
 
 **7.3 Entering a forbidden cell.** When $s'$ is forbidden, $r = r_{\text{forbidden}}$.
 
@@ -214,7 +208,7 @@ and stop when $\Delta < \theta$.
 1. **Policy sums to one.** For every state $s$, $\sum_{a \in A}\pi(a|s) = 1$.
 2. **State space integrity.** $|S| = 25$; the index mapping is a bijection.
 3. **Stochastic transition matrix.** $P_\pi \ge 0$ elementwise and each row sums to 1.
-4. **Target value.** Since the target is absorbing with reward $+1$ each step, $v(s_{\text{target}}) = 1/(1-\gamma) = 10$.
+4. **Optimal target value.** Under the optimal policy (which chooses `STAY` at the target), the agent collects $+1$ each step, so $v^*(s_{\text{target}}) = 1/(1-\gamma) = 10$. (Under other policies the target value differs and may even be negative, since the target is surrounded by forbidden cells.)
 5. **Closed-form agreement.** The iterative solution matches $\vec{v}_\pi = (I - \gamma P_\pi)^{-1}\vec{r}_\pi$.
 
 ---

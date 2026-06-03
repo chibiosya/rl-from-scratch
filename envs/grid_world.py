@@ -34,15 +34,10 @@ class GridWorld:
         return 1 <= i <= self.size and 1 <= j <= self.size
     
     def dynamics(self, s, a):
-        if s == self.target:
-            return self.target, self.r_target
-        
         di, dj = ACTION_DELTA[a]
         cand = (s[0]+di, s[1]+dj)
-
         if not self._in_grid(cand):
             return s, self.r_boundary
-        
         s_next = cand
         if s_next == self.target:
             r = self.r_target
@@ -50,5 +45,4 @@ class GridWorld:
             r = self.r_forbidden
         else:
             r = self.r_other
-
         return s_next, r

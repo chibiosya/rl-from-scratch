@@ -11,10 +11,12 @@ def gw():
     ((1, 1), "LEFT",  ((1, 1), -1)),
     ((5, 5), "DOWN",  ((5, 5), -1)),
     ((5, 5), "RIGHT", ((5, 5), -1)),
-    # target is absorbing: any action stays, reward +1
-    ((4, 3), "LEFT",  ((4, 3), 1)),
-    ((4, 3), "UP",    ((4, 3), 1)),
-    ((4, 3), "STAY",  ((4, 3), 1)),
+    # target is a normal cell: STAY keeps it (+1), other actions leave
+    ((4, 3), "STAY",  ((4, 3),  1)),  # stay
+    ((4, 3), "DOWN",  ((5, 3),  0)),  # normal
+    ((4, 3), "UP",    ((3, 3), -1)),  # forbidden
+    ((4, 3), "LEFT",  ((4, 2), -1)),  # forbidden
+    ((4, 3), "RIGHT", ((4, 4), -1)),  # forbidden
     # forbidden is non-absorbing: the agent can escape
     ((4, 2), "RIGHT", ((4, 3), 1)),   # forbidden -> target
     ((2, 2), "UP",    ((1, 2), 0)),   # forbidden -> normal (reward is determined by the next state)

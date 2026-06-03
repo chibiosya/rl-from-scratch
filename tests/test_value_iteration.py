@@ -5,11 +5,13 @@ from algorithms.value_iteration import build_q, value_iteration
 from policies import uniform_random_policy
 from algorithms.policy_evaluation import policy_evaluation
 
+from envs.grid_world import ACTIONS
 def test_build_q_with_zero_v():
     gw = GridWorld()
     q = build_q(gw, np.zeros(len(gw.states)), gamma=0.9)
     t = gw.state_to_index(gw.target)
-    assert np.all(q[t] == 1.0)
+    assert q[t, ACTIONS.index("STAY")] == 1.0
+
 
 def test_optimal_policy_reproduces_v_star():
     gw = GridWorld()
