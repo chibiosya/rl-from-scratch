@@ -47,7 +47,7 @@ def plot_convergence(deltas, gamma=0.9, path="results/convergence.png"):
     ax.set_title(r"Convergence (geometric, rate $\gamma$)")
     ax.legend(); fig.tight_layout(); fig.savefig(path, dpi=150)
 
-def plot_optimal_policy(gw, v_star, policy, path="results/optimal_policy.png"):
+def plot_optimal_policy(gw, v_star, policy, path="results/optimal_policy.png", title=None):
     """Overlay the greedy action of `policy` on the v* heatmap."""
     V = value_to_grid(gw, v_star)
     fig, ax = plt.subplots(figsize=(6, 6))
@@ -71,7 +71,7 @@ def plot_optimal_policy(gw, v_star, policy, path="results/optimal_policy.png"):
     ax.set_xticks(range(gw.size)); ax.set_xticklabels(range(1, gw.size + 1))
     ax.set_yticks(range(gw.size)); ax.set_yticklabels(range(1, gw.size + 1))
     ax.set_xlabel("column j"); ax.set_ylabel("row i")
-    ax.set_title(r"Optimal policy $\pi^*$ over state values $v^*$")
+    ax.set_title(title or r"Optimal policy $\pi^*$ over state values $v^*$")
     fig.colorbar(im, ax=ax, shrink=0.8)
     fig.tight_layout()
     fig.savefig(path, dpi=150)

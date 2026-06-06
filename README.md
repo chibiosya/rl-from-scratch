@@ -10,6 +10,8 @@ Currently implemented:
 | **Value Iteration** | Find the optimal policy $\pi^*$ | model-based | Ch. 3–4 |
 | **Policy Iteration** | Find $\pi^*$ by alternating evaluation and improvement | model-based | Ch. 4 |
 | **Monte Carlo control (ε-greedy)** | Find $\pi^*$ from sampled episodes | **model-free** | Ch. 5 |
+| **Sarsa** | Find $\pi^*$ by on-policy TD control | **model-free** | Ch. 7 |
+| **Q-learning** | Find $\pi^*$ by off-policy TD control | **model-free** | Ch. 7 |
 
 Each algorithm reuses the same environment, is covered by a test suite, and ships with an experiment driver that renders figures.
 
@@ -158,6 +160,38 @@ The value of this learned greedy policy reaches $v^*$ exactly (value gap $\to 0$
 
 ---
 
+## Temporal-Difference Control (Sarsa, Q-learning)
+
+TD methods are also model-free, but unlike Monte Carlo they are **incremental**: instead of waiting for a full episode's return, they update a single action value after **every step** using a bootstrapped estimate of the next value. The update has the form
+
+$$
+q(s_t,a_t) \leftarrow q(s_t,a_t) + \alpha\big[\underbrace{r_{t+1} + \gamma\,(\text{next value}) - q(s_t,a_t)}_{\text{TD error}}\big],
+$$
+
+where $\alpha$ is the learning rate. Both algorithms here use the same online loop and an ε-greedy behavior policy derived from the current $q$; they differ only in the "next value" of the TD target.
+
+**Sarsa** is *on-policy*. Its target uses the value of the action actually taken next, $\gamma\,q(s_{t+1}, a_{t+1})$, so it requires the tuple $(s,a,r,s',a')$ and estimates the action values of the ε-greedy policy it follows.
+
+**Q-learning** is *off-policy*. Its target uses the greedy value $\gamma\,\max_a q(s_{t+1}, a)$, so it requires only $(s,a,r,s')$ and learns the optimal action values $q^*$ directly — regardless of the behavior policy used to collect the data. This is a stochastic-approximation solution of the Bellman *optimality* equation, whereas Sarsa solves the Bellman equation of a given policy.
+
+### Results
+
+The off-policy nature of Q-learning is its strength: a strongly exploratory behavior policy can be used to collect data while still learning the greedy optimum. With a **uniform behavior policy** (ε = 1), Q-learning recovers the exact optimal policy for all 25 states — every action matches value iteration.
+
+![Q-learning policy (off-policy)](results/q_learning_policy.png)
+
+Exploration is decisive here. The same Q-learning code degrades sharply when the behavior policy is weakly exploratory:
+
+| Behavior policy | Greedy actions matching value iteration | Value gap to $v^*$ |
+| --- | --- | --- |
+| ε-greedy, ε = 0.1 | 16 / 25 | 2.18 |
+| ε-greedy, ε = 0.5 | 24 / 25 | 0.00 |
+| uniform, ε = 1.0 | **25 / 25** | **0.00** |
+
+Sarsa, being on-policy, is tied to its own ε-greedy exploration and cannot push exploration this far; with ε = 0.1 it reaches a near-optimal policy but leaves some states under-explored. This is exactly the on-policy / off-policy trade-off: Sarsa evaluates the policy it follows, while Q-learning is free to learn the optimum from arbitrary exploratory experience.
+
+---
+
 ## Design Notes
 
 1. **Deterministic transitions; stochasticity only in the policy.** Because each $(s,a)$ has a unique next state, building $P_\pi$ does not scan over all $s'$ — the probability $\pi(a|s)$ is scattered directly into the single column returned by `dynamics` (a sparse update). For the same reason, the action value reduces to $q(s,a) = r + \gamma\,v[s_{\text{next}}]$ with no expectation.
@@ -176,7 +210,7 @@ The value of this learned greedy policy reaches $v^*$ exactly (value gap $\to 0$
 
 ## Tests
 
-33 tests (32 fast + 1 `slow`), all passing (`uv run pytest`).
+35 tests (32 fast + 3 `slow`), all passing (`uv run pytest`).
 
 | File | Coverage |
 | --- | --- |
@@ -185,6 +219,7 @@ The value of this learned greedy policy reaches $v^*$ exactly (value gap $\to 0$
 | `tests/test_value_iteration.py` | Action values at $v=0$; $\pi^*$ evaluated by `policy_evaluation` reproduces $v^*$; $v^*$ satisfies the Bellman optimality equation; $v^*$ dominates the uniform policy |
 | `tests/test_policy_iteration.py` | Policy iteration converges to the same $v^*$ and $\pi^*$ as value iteration |
 | `tests/test_monte_carlo.py` | MC ε-greedy learns a policy whose value matches $v^*$ (marked `slow`) |
+| `tests/test_td.py` | Off-policy Q-learning recovers $v^*$; Sarsa learns a near-optimal policy (both marked `slow`) |
 
 ---
 
@@ -201,6 +236,7 @@ uv run python -m experiments.run_policy_evaluation
 uv run python -m experiments.run_value_iteration
 uv run python -m experiments.run_policy_iteration
 uv run python -m experiments.run_monte_carlo
+uv run python -m experiments.run_td
 
 # Run tests (-m "not slow" skips the slower statistical tests)
 uv run pytest
@@ -221,22 +257,25 @@ rl-from-scratch/
 │   ├── policy_evaluation.py       # build_r_and_P / policy_evaluation
 │   ├── value_iteration.py         # build_q / extract_policy / value_iteration
 │   ├── policy_iteration.py        # policy_iteration (evaluation + improvement)
-│   └── monte_carlo.py             # mc_epsilon_greedy (model-free control)
+│   ├── monte_carlo.py             # mc_epsilon_greedy (model-free control)
+│   └── td.py                      # sarsa / q_learning (TD control)
 ├── policies.py                    # uniform_random_policy / epsilon_greedy_policy
-├── sampling.py                    # action sampling + episode generation
+├── sampling.py                    # action sampling + episode generation + epsilon_greedy_action
 ├── visualize.py                   # plotting helpers (heatmaps, arrows, convergence)
 ├── experiments/
 │   ├── __init__.py
 │   ├── run_policy_evaluation.py   # driver: evaluate uniform policy, save figures
 │   ├── run_value_iteration.py     # driver: solve for π*, save figures
 │   ├── run_policy_iteration.py    # driver: solve for π* via policy iteration
-│   └── run_monte_carlo.py         # driver: MC ε-greedy control, save figure
+│   ├── run_monte_carlo.py         # driver: MC ε-greedy control, save figure
+│   └── run_td.py                  # driver: off-policy Q-learning, save figure
 ├── tests/
 │   ├── test_grid_world.py
 │   ├── test_policy_evaluation.py
 │   ├── test_value_iteration.py
 │   ├── test_policy_iteration.py
-│   └── test_monte_carlo.py
+│   ├── test_monte_carlo.py
+│   └── test_td.py
 ├── docs/
 │   └── grid_world_spec.md         # full environment specification (design layer)
 ├── results/                       # generated figures

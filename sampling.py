@@ -20,3 +20,9 @@ def generate_episode(gw, policy, start_state, max_steps, rng, start_action=None)
         episode.append((s, a, r))
         s = s_next
     return episode
+
+def epsilon_greedy_action(q, gw, s, epsilon, rng):
+    row = gw.state_to_index(s)
+    if rng.random() < epsilon:
+        return ACTIONS[rng.choice(len(ACTIONS))]
+    return ACTIONS[int(np.argmax(q[row]))]
