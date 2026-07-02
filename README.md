@@ -290,3 +290,10 @@ rl-from-scratch/
 
 - Shiyu Zhao, *Mathematical Foundations of Reinforcement Learning*, Springer Nature Press / Tsinghua University Press.
   [Textbook & open course](https://github.com/MathFoundationRL/Book-Mathematical-Foundation-of-Reinforcement-Learning)
+
+---
+
+## Author
+
+**Yohei Maruyama** - Senior LSI Design Engineer / PhD in Materials Science
+[LinkedIn](https://www.linkedin.com/in/yohei-maruyama-390652319/) | [GitHub](https://github.com/chibiosya)
